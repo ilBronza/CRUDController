@@ -10,6 +10,7 @@ use IlBronza\CRUD\Helpers\ModelManagers\CrudModelFormHelper;
 use IlBronza\CRUD\Http\Controllers\Traits\ReturnBackTrait;
 use IlBronza\CRUD\Middleware\CRUDConcurrentUrlAlert;
 use IlBronza\CRUD\Middleware\CRUDParseComasAndDots;
+use IlBronza\CRUD\Scopes\ActiveScope;
 use IlBronza\CRUD\Traits\CRUDFileParametersTrait;
 use IlBronza\CRUD\Traits\CRUDFormTrait;
 use IlBronza\CRUD\Traits\CRUDMethodsTrait;
@@ -220,6 +221,8 @@ class CRUD extends Controller
 	public function getFindModelQuery(string $key, array $relations = []) : Builder
 	{
 		$query = $this->getModelClass()::query();
+
+		$query->withoutGlobalScope(ActiveScope::NAME);
 
 		foreach ($relations as $relation)
 			$query->with($relation);
