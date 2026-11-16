@@ -15,6 +15,8 @@ Route::middleware([
     'web',
     'auth',
 ])->prefix('crud/resource-filters')->name('crud.resourceFilters.')->controller(ResourceFilterController::class)->group(function () {
+    Route::get('edit/all', 'editAll')->name('editAll');
+    Route::put('edit/all', 'updateAll')->block()->name('updateAll');
     Route::get('{resource}', 'edit')->name('edit');
     Route::put('{resource}', 'update')->block()->name('update');
     Route::delete('{resource}', 'reset')->block()->name('reset');

@@ -8,6 +8,41 @@ use Illuminate\Validation\ValidationException;
 
 class ResourceFilterController extends Controller
 {
+    public function editAll(Request $request, ResourceFilters $filters)
+    {
+        $action = route('crud.resourceFilters.updateAll', [
+            'iframed' => $request->boolean('iframed') ? 1 : null,
+        ]);
+        return view('crud::resource-filters.grouped', [
+            'form' => $filters->groupedForm($action, $request->session()->get('resource_filter_draft')),
+        ]);
+    }
+
+    public function updateAll(Request $request, ResourceFilters $filters)
+    {
+        try {
+            $data = $request->validate([
+                'filters' => [
+                    'sometimes',
+                    'array',
+                ],
+                'filters.*' => [
+                    'array',
+                ],
+            ]);
+            $filters->saveAll($data['filters'] ?? []);
+        } catch (ValidationException $exception) {
+            if ($request->expectsJson())
+                throw $exception;
+
+            return redirect()->route('crud.resourceFilters.editAll', [
+                'iframed' => $request->boolean('iframed') ? 1 : null,
+            ], 303)->withErrors($exception->errors())
+                ->with('resource_filter_draft', (array) $request->input('filters'));
+        }
+        return $this->updated($request);
+    }
+
     public function edit(ResourceFilters $filters, string $resource)
     {
         $entry = $filters->resource($resource);

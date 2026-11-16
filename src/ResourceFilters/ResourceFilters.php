@@ -5,11 +5,13 @@ namespace IlBronza\CRUD\ResourceFilters;
 use Closure;
 use IlBronza\CRUD\CRUD;
 use IlBronza\Buttons\Button;
+use IlBronza\Form\Form;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class ResourceFilters
 {
@@ -139,6 +141,50 @@ class ResourceFilters
         abort_unless($this->resources, 404);
         $previous = $this->state;
         $this->state = [];
+        $this->sync($previous);
+    }
+
+    public function groupedForm(string $action, ?array $draft = null): Form
+    {
+        abort_unless($this->resources, 404);
+        $form = Form::createFromArray([
+            'action' => $action,
+            'method' => 'PUT',
+            'cancelButton' => false,
+            'submitButtonText' => __('crud::resource-filters.apply_all'),
+        ]);
+        $form->setStackedForm();
+        foreach ($this->resources as $key => $resource) {
+            $values = $draft === null
+                ? ($this->state()[$key] ?? [])
+                : $resource->values((array) ($draft[$key] ?? []), false);
+            $resource->helper->addFieldset($form, $resource->label(), $resource->definitions, $values, $key);
+        }
+
+        return $form;
+    }
+
+    public function saveAll(array $input): void
+    {
+        abort_unless($this->resources, 404);
+        $next = [];
+        $errors = [];
+        foreach ($input as $key => $criteria) {
+            $resource = $this->resource($key);
+            try {
+                $values = $resource->values($criteria, true);
+                if ($values !== [])
+                    $next[$key] = $values;
+            } catch (ValidationException $exception) {
+                foreach ($exception->errors() as $field => $messages)
+                    $errors["filters.$key.$field"] = $messages;
+            }
+        }
+        if ($errors)
+            throw ValidationException::withMessages($errors);
+
+        $previous = $this->state;
+        $this->state = $next;
         $this->sync($previous);
     }
 

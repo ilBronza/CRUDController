@@ -62,13 +62,21 @@ abstract class ResourceFilterHelper
             'cancelButton' => false,
             'submitButtonText' => __('crud::resource-filters.apply'),
         ]);
-        $fieldset = $form->addFormFieldset($label, [
+        $this->addFieldset($form, $label, $definitions, $values);
+        return $form;
+    }
+
+    public function addFieldset(Form $form, string $label, array $definitions, array $values, ?string $resource = null): void
+    {
+        $fieldset = $form->addFormFieldset($resource ?? $label, [
             'translatedLegend' => e($label),
             'canBeHidden' => false,
+            'width' => $resource === null ? 1 : 2,
+            'showLegend' => $resource === null || count($definitions) !== 1 || __(reset($definitions)['label']) !== $label,
         ]);
         foreach ($definitions as $name => $definition) {
             $parameters = $definition['field'] ?? [];
-            $parameters['name'] = $name;
+            $parameters['name'] = $resource === null ? $name : "filters[$resource][$name]";
             $parameters['type'] = $definition['type'];
             $parameters['label'] = e(__($definition['label']));
             $parameters['multiple'] = $definition['multiple'] ?? false;
@@ -78,7 +86,5 @@ abstract class ResourceFilterHelper
                 $parameters['list'] = $definition['options'](null);
             $fieldset->addFormField(FormField::createFromArray($parameters));
         }
-
-        return $form;
     }
 }

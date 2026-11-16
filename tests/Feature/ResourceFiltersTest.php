@@ -426,6 +426,7 @@ class ResourceFiltersTest extends TestCase
             ],
         ])->assertStatus(419);
         $this->delete(self::URL)->assertStatus(419);
+        $this->put(self::URL.'/edit/all')->assertStatus(419);
         $this->get('/items')->assertExactJson([
             1,
             2,
@@ -440,7 +441,43 @@ class ResourceFiltersTest extends TestCase
         $this->get(self::URL)->assertStatus(405);
         auth()->logout();
         $this->putJson(self::URL.'/things')->assertUnauthorized();
+        $this->getJson(self::URL.'/edit/all')->assertUnauthorized();
+        $this->putJson(self::URL.'/edit/all')->assertUnauthorized();
         $this->deleteJson(self::URL)->assertUnauthorized();
+    }
+
+    public function test_grouped_editor_only_shows_and_saves_permitted_resources(): void
+    {
+        config([
+            'resource-filters.resources.restricted' => array_replace(config('resource-filters.resources.things'), [
+                'ability' => 'consult-restricted',
+            ]),
+        ]);
+        Gate::define('consult-restricted', fn () => false);
+        $url = self::URL.'/edit/all';
+        $this->get($url.'?iframed=1')->assertOk()->assertSee('filters[things][ids]')
+            ->assertDontSee('filters[restricted]');
+        $this->putJson($url, [
+            'filters' => [
+                'things' => [
+                    'level' => 0,
+                ],
+            ],
+        ])->assertNoContent()->assertSessionHas('crud.resource_filters.things.level', 0);
+        $this->putJson($url, [
+            'filters' => [
+                'things' => [
+                    'level' => 1,
+                ],
+                'restricted' => [],
+            ],
+        ])->assertNotFound()->assertSessionHas('crud.resource_filters.things.level', 0);
+        $this->putJson($url, [
+            'filters' => [
+                'things' => 'invalid',
+            ],
+        ])->assertUnprocessable()->assertJsonValidationErrors('filters.things');
+        $this->putJson($url, [])->assertNoContent()->assertSessionMissing(ResourceFilters::SESSION_KEY);
     }
 }
 

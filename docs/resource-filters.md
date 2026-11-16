@@ -42,8 +42,12 @@ Il default presenta una voce per risorsa nella navbar `default`. L'utente apre i
 
 Le route usano il gruppo `web`, autenticazione e protezione CSRF sulle mutazioni. Il prefisso è `/crud/resource-filters`.
 
+Il Planner usa `navbar => false` e `header_view => 'crud::resource-filters.modal-header'`. Il pulsante Filtri apre un modale con un fieldset per ciascuna risorsa abilitata per l’utente. Applica salva insieme le selezioni e aggiorna la pagina. La X in testata azzera tutti i filtri anche a modale chiuso. Un helper di progetto può personalizzare `addFieldset()` per entrambi gli editor.
+
 | Metodo e percorso | Operazione |
 | --- | --- |
+| GET `/edit/all` | Mostra il form unico. |
+| PUT `/edit/all` | Sostituisce la selezione con `filters[risorsa][criterio]`. Se un campo non è valido, conserva la selezione precedente. |
 | GET `/{resource}` | Apre il form con i valori salvati. |
 | PUT `/{resource}` | Sostituisce tutti i criteri della sola risorsa. |
 | DELETE `/{resource}` | Azzera la risorsa. |

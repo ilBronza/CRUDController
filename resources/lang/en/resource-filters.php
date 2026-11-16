@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'filters' => 'Filters',
+    'apply_all' => 'Apply',
     'apply' => 'Apply filters',
     'reset' => 'Clear resource',
     'reset_all' => 'Clear all filters',
