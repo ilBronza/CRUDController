@@ -31,6 +31,15 @@ class ResourceFiltersTest extends TestCase
         $router->middleware('web')->group(function () use ($router) {
             $router->get('/login', fn () => 'login')->name('login');
             $router->get('/items', fn () => ProjectFilterGadget::orderBy('id')->pluck('id'));
+            $router->match([
+                'GET',
+                'POST',
+            ], '/model-filters', fn (ResourceFilters $filters) => [
+                'package' => hasActiveResourceFilter(FilterGadget::class),
+                'project' => hasActiveResourceFilter(ProjectFilterGadget::class),
+                'unconfigured' => hasActiveResourceFilter(Gadget::class),
+                'values' => $filters->activeFor(ProjectFilterGadget::class),
+            ]);
             $router->get('/bound/{gadget}', fn (ProjectFilterGadget $gadget) => (string) $gadget->getKey());
             $router->get('/filters-index', [
                 ResourceIndexController::class,
@@ -132,6 +141,44 @@ class ResourceFiltersTest extends TestCase
         ]) {
             DB::table('gadgets')->insert(compact('id', 'name', 'level', 'enabled', 'visible'));
         }
+    }
+
+    public function test_active_filters_can_be_queried_by_model_class(): void
+    {
+        config([
+            'resource-filters.resources.other' => array_replace(config('resource-filters.resources.things'), [
+                'helper' => OnlyLevelFilters::class,
+            ]),
+        ]);
+        $inactive = [
+            'package' => false,
+            'project' => false,
+            'unconfigured' => false,
+            'values' => [],
+        ];
+        $this->getJson('/model-filters')->assertExactJson($inactive);
+        $this->putJson(self::URL.'/things', [
+            'enabled' => false,
+        ])->assertNoContent();
+        $this->putJson(self::URL.'/other', [
+            'level' => 0,
+        ])->assertNoContent();
+        $this->getJson('/model-filters')->assertExactJson([
+            'package' => true,
+            'project' => true,
+            'unconfigured' => false,
+            'values' => [
+                'things' => [
+                    'enabled' => false,
+                ],
+                'other' => [
+                    'level' => 0,
+                ],
+            ],
+        ]);
+        $this->postJson('/model-filters')->assertExactJson($inactive);
+        $this->deleteJson(self::URL)->assertNoContent();
+        $this->getJson('/model-filters')->assertExactJson($inactive);
     }
 
     public function test_edit_shows_current_values_and_keeps_other_visible_options_selectable(): void

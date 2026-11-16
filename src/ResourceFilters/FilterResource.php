@@ -24,9 +24,10 @@ final class FilterResource
         $this->definitions = $this->helper->transformFilters($this->helper->getFilters());
     }
 
-    public function matches(Model $model): bool
+    /** @param Model|class-string<Model> $model */
+    public function matches(Model|string $model): bool
     {
-        return is_a($model, $this->config['model']) || is_a($model, $this->modelClass);
+        return is_a($model, $this->config['model'], true) || is_a($model, $this->modelClass, true);
     }
 
     public function label(): string

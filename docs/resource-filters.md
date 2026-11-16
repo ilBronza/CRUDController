@@ -190,6 +190,18 @@ Il middleware avvia il contesto dopo l'apertura della sessione web e prima del b
 - Sono consultazioni le richieste HTTP sicure, gli indici CRUD in POST e `crud.ajaxSearch`. Inserire ulteriori endpoint POST di sola lettura in `read_routes`. Usare `except_routes` per escludere route nominate, anche con pattern Laravel. Un dettaglio o un form di modifica in GET può rispondere 404 per un modello escluso. Le mutazioni ordinarie operano con gli scope e i permessi applicativi consueti. Una GET applicativa che esegue manutenzione richiede esclusione esplicita o conversione a una mutazione.
 - Richieste senza sessione web autenticata, console e worker partono neutri. Durante job sincroni e comandi Artisan lanciati dentro la richiesta, gli eventi di Laravel sospendono il contesto fino al ritorno. Un import eseguito direttamente dentro una GET senza questi meccanismi deve utilizzare una route esclusa. Per codice di progetto `app(ResourceFilters::class)->active()` restituisce i criteri effettivi della consultazione.
 
+Per verificare se la consultazione corrente applica almeno un filtro a un modello, passa la sua classe all'helper. Puoi usare la classe del package o la sottoclasse del progetto.
+
+```php
+use IlBronza\Clients\Models\Client;
+
+if (hasActiveResourceFilter(Client::class)) {
+    $orders->whereHas('client');
+}
+```
+
+Per leggere anche i valori, `app(ResourceFilters::class)->activeFor(Client::class)` restituisce i criteri raggruppati per chiave di risorsa. In assenza di filtri attivi restituisce un array vuoto.
+
 Per costruire le opzioni sulla risorsa stessa, l'helper usa l'esclusione mirata seguente. Gli altri global scope del modello continuano ad applicarsi, incluse cancellazione logica, archiviazione e restrizioni di visibilità definite dal progetto. Questo esempio restituisce un builder, al quale applicare anche le verifiche di visibilità delle opzioni quando necessarie.
 
 ```php
@@ -203,13 +215,12 @@ $query = Order::gpc()::query()->withoutGlobalScope(SessionResourceScope::class);
 
 Uno scope su Client limita `Client::query()` e il caricamento della relazione `order.client`. L'ordine già selezionato può allora avere una relazione vuota. Se l'unità da mostrare è una riga, occorre selezionare esplicitamente le righe che hanno un ordine, cliente o incarico ammesso.
 
-I controller per ordini e per tipologie in Operators usano l'adattatore `OperatorTimelineRows::constrain()` sul builder delle righe. Per il progetto si usa il modello locale, che mantiene etichette e tooltip delle barre.
+Il boot di `OperatorRowQuotationOrderCommonTrait` registra `OperatorOrderrowResourceScope` sulle classi che estendono `Products\Models\Orders\Orderrow` e usano il trait, anche per ereditarietà. Le query sul modello locale del Planner e le relazioni che usano quel modello ricevono lo scope automaticamente. Le righe preventivo hanno un modello distinto.
 
 ```php
 use App\Models\ProjectSpecific\Orderrows\OperatorOrderrow;
-use IlBronza\Operators\ResourceFilters\OperatorTimelineRows;
 
-$rows = OperatorTimelineRows::constrain(OperatorOrderrow::query())
+$rows = OperatorOrderrow::query()
     ->with([
         'order.client',
         'sellable.target',
@@ -218,7 +229,9 @@ $rows = OperatorTimelineRows::constrain(OperatorOrderrow::query())
     ->get();
 ```
 
-Con un filtro clienti l'adattatore richiede `order.client`, con il solo filtro ordini richiede `order`. Per operatori e tipi di contratto attraversa `sellableSupplier.supplier`, seleziona il target polimorfo `OperatorContracttype::gpc()` e verifica le relazioni `operator` e/o `contracttype`. I relativi scope restringono le sottoquery. Quando la consultazione è priva di filtri, l'adattatore lascia intatta la query. La timeline ordini costruisce i gruppi dagli item sopravvissuti. Quella per tipologie passa anche `requireAssignmentGroup: true`. In una consultazione filtrata richiede sia operatore sia contratto sulla riga, come nella costruzione dei sottogruppi. Può mantenere gruppi senza item.
+Il filtro cliente passa da `order.client`, quello per il solo ordine da `order`. Il filtro tipologia verifica il target polimorfo di `sellable`, così comprende anche le attività ancora da assegnare. Il filtro operatore passa da `sellableSupplier.supplier` e verifica l’operatore dell’incarico `OperatorContracttype`. Con operatore e tipologia selezionati anche l’incarico deve soddisfare entrambi i criteri.
+
+La timeline per incarico usa `OperatorTimelineRows::constrain($query, requireAssignmentGroup: true)` per richiedere, durante la consultazione filtrata, un gruppo con operatore e tipologia visibili. L’adattatore configura lo stesso scope sul builder. Le chiamate già presenti nei progetti restano compatibili. Per escludere la propagazione su una singola query si può usare `withoutGlobalScope(OperatorOrderrowResourceScope::class)`.
 
 Il Planner sovrascrive entrambi i metodi che caricano gli item. La [patch applicativa](examples/resource-filters/planner.patch) adatta quei due metodi preservando la distinzione commesse/sottocommesse. Rimuove anche il `delete()` dal getter del nome dell'incarico e usa il getter ereditato che tollera una relazione vuota. Per le etichette degli ordini usa la relazione cliente precaricata al posto della mappa statica. Applicare questi interventi **prima** di abilitare i filtri nel Planner.
 

@@ -6,6 +6,7 @@ use Closure;
 use IlBronza\CRUD\CRUD;
 use IlBronza\Buttons\Button;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\Gate;
@@ -112,6 +113,16 @@ class ResourceFilters
         return $this->read ? $this->state() : [];
     }
 
+    /** @param class-string<Model> $modelClass */
+    public function activeFor(string $modelClass): array
+    {
+        return array_filter(
+            $this->active(),
+            fn ($key) => $this->resources[$key]->matches($modelClass),
+            ARRAY_FILTER_USE_KEY
+        );
+    }
+
     public function save(string $key, array $input): void
     {
         $values = $this->resource($key)->values($input, true);
@@ -155,10 +166,8 @@ class ResourceFilters
 
     public function apply(Builder $builder): void
     {
-        foreach ($this->active() as $key => $values) {
+        foreach ($this->activeFor($builder->getModel()::class) as $key => $values) {
             $resource = $this->resources[$key];
-            if (! $resource->matches($builder->getModel()))
-                continue;
             $scope = app($resource->config['scope']);
             $builder->where(fn (Builder $group) => $scope->constrain($group, $values));
         }

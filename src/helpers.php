@@ -1,7 +1,18 @@
 <?php
 
 use IlBronza\CRUD\Helpers\CompulsoryConfigHelper;
+use IlBronza\CRUD\ResourceFilters\ResourceFilters;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+
+if (! function_exists('hasActiveResourceFilter'))
+{
+    /** @param class-string<Model> $modelClass */
+    function hasActiveResourceFilter(string $modelClass): bool
+    {
+        return app(ResourceFilters::class)->activeFor($modelClass) !== [];
+    }
+}
 
 if(! function_exists('throwIfAuthIdIsOne'))
 {
